@@ -1,19 +1,29 @@
-import React, { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { api } from '../services/api';
+import { api, ApiError } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useCachedResource } from '../hooks/useCachedResource';
 import {
   championshipTypeLabel,
   formatDateRange,
   formatDateTime,
+  isChampionshipOwner,
 } from '../utils/format';
 import { colors, radius, spacing } from '../theme';
 import { ErrorView, LoadingView, OfflineBanner } from '../components/StateViews';
-import type { AppStackParamList } from '../navigation/types';
-import type { Championship, Match, Standing } from '../types';
+import type { ChampionshipsStackParamList } from '../navigation/types';
+import type { Championship, Match, Registration, Standing } from '../types';
 
-type Props = NativeStackScreenProps<AppStackParamList, 'ChampionshipDetail'>;
+type Props = NativeStackScreenProps<ChampionshipsStackParamList, 'ChampionshipDetail'>;
 
 interface DetailData {
   championship: Championship;
@@ -21,17 +31,16 @@ interface DetailData {
   matches: Match[];
 }
 
-/** Ordena partidas por data/hora crescente. */
 function byDate(a: Match, b: Match) {
   return new Date(a.dataHora).getTime() - new Date(b.dataHora).getTime();
 }
-
 function isFinished(m: Match) {
   return m.golsTimeCasa != null && m.golsTimeVisitante != null;
 }
 
-export default function ChampionshipDetailScreen({ route }: Props) {
+export default function ChampionshipDetailScreen({ route, navigation }: Props) {
   const { id } = route.params;
+  const { user, canWrite } = useAuth();
 
   const fetcher = useCallback(async (): Promise<DetailData> => {
     const [championship, standings, matches] = await Promise.all([
@@ -45,24 +54,89 @@ export default function ChampionshipDetailScreen({ route }: Props) {
   const { data, loading, error, fromCache, slow, reload } =
     useCachedResource<DetailData>(`ifut_cache_detail_${id}`, fetcher);
 
+  const championship = data?.championship;
+  const isOwner = canWrite && isChampionshipOwner(championship, user);
+
+  // ---- Inscrições (só o organizador dono vê/aprova) ----------------------
+  const [regs, setRegs] = useState<Registration[] | null>(null);
+  const [regsLoading, setRegsLoading] = useState(false);
+  const [regError, setRegError] = useState<string | null>(null);
+  const [actingId, setActingId] = useState<number | null>(null);
+
+  const loadRegs = useCallback(async () => {
+    if (!isOwner) {
+      setRegs(null);
+      return;
+    }
+    setRegsLoading(true);
+    setRegError(null);
+    try {
+      setRegs(await api.listRegistrations(id));
+    } catch (e) {
+      setRegError(e instanceof ApiError ? e.message : 'Falha ao carregar inscrições.');
+    } finally {
+      setRegsLoading(false);
+    }
+  }, [id, isOwner]);
+
+  useEffect(() => {
+    loadRegs();
+  }, [loadRegs]);
+
+  // Botão "Editar" no header, só para o dono.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () =>
+        isOwner && championship ? (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('ChampionshipForm', { championship })}
+            hitSlop={8}
+          >
+            <Text style={styles.headerBtn}>Editar</Text>
+          </TouchableOpacity>
+        ) : null,
+    });
+  }, [navigation, isOwner, championship]);
+
+  // Recarrega ao voltar (ex.: depois de editar o campeonato).
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+
+  const act = async (regId: number, action: 'approve' | 'reject') => {
+    if (actingId) return;
+    setActingId(regId);
+    setRegError(null);
+    try {
+      if (action === 'approve') await api.approveRegistration(regId);
+      else await api.rejectRegistration(regId);
+      await loadRegs();
+    } catch (e) {
+      setRegError(
+        e instanceof ApiError ? e.message : 'Não foi possível processar a inscrição.',
+      );
+    } finally {
+      setActingId(null);
+    }
+  };
+
   if (loading) return <LoadingView slow={slow} />;
-  if (error || !data) {
+  if (error || !data || !championship) {
     return <ErrorView message={error || 'Dados indisponíveis.'} onRetry={reload} />;
   }
 
-  const { championship, standings, matches } = data;
-  // "Próximas" primeiro (agendadas por data), depois as já finalizadas.
+  const { standings, matches } = data;
   const sorted = [...matches].sort(byDate);
-  const upcoming = sorted.filter((m) => !isFinished(m));
-  const finished = sorted.filter(isFinished);
-  const orderedMatches = [...upcoming, ...finished];
+  const orderedMatches = [
+    ...sorted.filter((m) => !isFinished(m)),
+    ...sorted.filter(isFinished),
+  ];
+  const pending = (regs ?? []).filter((r) => r.status === 'pendente');
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={undefined}
-    >
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {fromCache && <OfflineBanner onRetry={reload} />}
 
       {/* Cabeçalho */}
@@ -78,7 +152,58 @@ export default function ChampionshipDetailScreen({ route }: Props) {
             {formatDateRange(championship.startDate, championship.endDate)}
           </Text>
         </View>
+        {isOwner && <Text style={styles.ownerTag}>Você organiza este campeonato</Text>}
       </View>
+
+      {/* Inscrições pendentes (só o dono) */}
+      {isOwner && (
+        <>
+          <Text style={styles.sectionTitle}>Inscrições pendentes</Text>
+          {regsLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.md }} />
+          ) : regError ? (
+            <View style={styles.regErrorBox}>
+              <Text style={styles.regErrorText}>{regError}</Text>
+              <TouchableOpacity onPress={loadRegs}>
+                <Text style={styles.headerBtn}>Tentar novamente</Text>
+              </TouchableOpacity>
+            </View>
+          ) : pending.length === 0 ? (
+            <Text style={styles.emptySection}>Nenhuma inscrição pendente.</Text>
+          ) : (
+            pending.map((r) => (
+              <View key={r.id} style={styles.regCard}>
+                <Text style={styles.regTeam} numberOfLines={1}>
+                  {r.time?.nome ?? `Time ${r.timeId}`}
+                  {r.time?.cidade ? ` · ${r.time.cidade}` : ''}
+                </Text>
+                <View style={styles.regActions}>
+                  <TouchableOpacity
+                    style={[styles.regBtn, styles.approveBtn]}
+                    onPress={() => act(r.id, 'approve')}
+                    disabled={actingId != null}
+                    activeOpacity={0.8}
+                  >
+                    {actingId === r.id ? (
+                      <ActivityIndicator color={colors.onPrimary} size="small" />
+                    ) : (
+                      <Text style={styles.approveText}>Aprovar</Text>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.regBtn, styles.rejectBtn]}
+                    onPress={() => act(r.id, 'reject')}
+                    disabled={actingId != null}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.rejectText}>Rejeitar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
+        </>
+      )}
 
       {/* Classificação */}
       <Text style={styles.sectionTitle}>Classificação</Text>
@@ -177,6 +302,8 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: colors.primary, fontSize: 12, fontWeight: '600' },
   headerDates: { color: colors.textMuted, fontSize: 13, flex: 1 },
+  ownerTag: { color: colors.primary, fontSize: 12, fontWeight: '600' },
+  headerBtn: { color: colors.primary, fontWeight: '700', fontSize: 15 },
   sectionTitle: {
     color: colors.text,
     fontSize: 18,
@@ -185,6 +312,31 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   emptySection: { color: colors.textMuted, fontStyle: 'italic' },
+  // Inscrições
+  regCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.md,
+  },
+  regTeam: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  regActions: { flexDirection: 'row', gap: spacing.md },
+  regBtn: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+  },
+  approveBtn: { backgroundColor: colors.primary },
+  approveText: { color: colors.onPrimary, fontWeight: '700' },
+  rejectBtn: { borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.surface },
+  rejectText: { color: colors.danger, fontWeight: '700' },
+  regErrorBox: { gap: spacing.sm, marginBottom: spacing.md },
+  regErrorText: { color: colors.danger, fontSize: 14 },
+  // Tabela
   table: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -206,11 +358,8 @@ const styles = StyleSheet.create({
   cellTeam: { flex: 1, color: colors.text, fontSize: 14, paddingRight: spacing.sm },
   cellNum: { width: 34, textAlign: 'center', color: colors.text, fontSize: 14 },
   pts: { fontWeight: '700', color: colors.primary },
-  legend: {
-    color: colors.textMuted,
-    fontSize: 11,
-    padding: spacing.sm,
-  },
+  legend: { color: colors.textMuted, fontSize: 11, padding: spacing.sm },
+  // Partidas
   matchCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

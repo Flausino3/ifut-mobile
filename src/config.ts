@@ -21,7 +21,9 @@ export const SLOW_REQUEST_HINT_MS = 4000;
 export const STORAGE_KEYS = {
   token: 'ifut_token',
   user: 'ifut_user',
-  cacheChampionships: 'ifut_cache_championships',
+  cacheChampionships: 'ifut_cache_championships', // aba "Todos"
+  cacheMyChampionships: 'ifut_cache_my_championships', // aba "Meus"
+  cacheMyTeams: 'ifut_cache_my_teams',
   // cache de classificação é por campeonato: `ifut_cache_standings_<id>`
   cacheStandingsPrefix: 'ifut_cache_standings_',
   cacheMatchesPrefix: 'ifut_cache_matches_',

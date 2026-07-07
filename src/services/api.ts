@@ -1,6 +1,16 @@
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '../config';
 import { getToken } from './storage';
-import type { AuthData, Championship, Match, Standing, User } from '../types';
+import type {
+  AuthData,
+  Championship,
+  ChampionshipInput,
+  Match,
+  Player,
+  Registration,
+  Standing,
+  Team,
+  User,
+} from '../types';
 
 /**
  * Cliente HTTP centralizado (fetch nativo — sem axios).
@@ -133,12 +143,84 @@ export const api = {
     return request<User>('/auth/me');
   },
 
+  // ---- Campeonatos --------------------------------------------------------
+
   listChampionships(): Promise<Championship[]> {
     return request<Championship[]>('/championships');
   },
 
+  /** Campeonatos criados pelo usuário logado (requer token). */
+  listMyChampionships(): Promise<Championship[]> {
+    return request<Championship[]>('/championships/my');
+  },
+
   getChampionship(id: number | string): Promise<Championship> {
     return request<Championship>(`/championships/${id}`);
+  },
+
+  /** Cria campeonato. Campos em INGLÊS: name/type/startDate (+ opcionais). */
+  createChampionship(input: ChampionshipInput): Promise<Championship> {
+    return request<Championship>('/championships', { method: 'POST', body: input });
+  },
+
+  /** Edita campeonato (só o dono; caso contrário a API retorna 403). */
+  updateChampionship(
+    id: number | string,
+    input: Partial<ChampionshipInput>,
+  ): Promise<Championship> {
+    return request<Championship>(`/championships/${id}`, { method: 'PUT', body: input });
+  },
+
+  // ---- Inscrições ---------------------------------------------------------
+
+  /** Inscrições de um campeonato (usado pelo organizador dono). */
+  listRegistrations(championshipId: number | string): Promise<Registration[]> {
+    return request<Registration[]>(`/registrations/championship/${championshipId}`);
+  },
+
+  /** Inscreve um time num campeonato. Campos em PORTUGUÊS. Nasce "pendente". */
+  createRegistration(campeonatoId: number, timeId: number): Promise<Registration> {
+    return request<Registration>('/registrations', {
+      method: 'POST',
+      body: { campeonatoId, timeId },
+    });
+  },
+
+  approveRegistration(id: number): Promise<Registration> {
+    return request<Registration>(`/registrations/${id}/approve`, { method: 'PATCH' });
+  },
+
+  rejectRegistration(id: number): Promise<Registration> {
+    return request<Registration>(`/registrations/${id}/reject`, { method: 'PATCH' });
+  },
+
+  // ---- Times / Jogadores --------------------------------------------------
+
+  /** Times do usuário logado (requer token). */
+  listMyTeams(): Promise<Team[]> {
+    return request<Team[]>('/teams/my');
+  },
+
+  /** Cria time. Campos em PORTUGUÊS: nome/cidade. */
+  createTeam(nome: string, cidade: string): Promise<Team> {
+    return request<Team>('/teams', { method: 'POST', body: { nome, cidade } });
+  },
+
+  /** Jogadores de um time. */
+  listPlayers(timeId: number): Promise<Player[]> {
+    return request<Player[]>(`/players?timeId=${timeId}`);
+  },
+
+  /** Cria jogador. Campos em PORTUGUÊS; `documento` deve ter 11 dígitos. */
+  createPlayer(input: {
+    nome: string;
+    dataNascimento: string;
+    posicao: string;
+    numeroCamisa: number;
+    documento: string;
+    timeId: number;
+  }): Promise<Player> {
+    return request<Player>('/players', { method: 'POST', body: input });
   },
 
   async getStandings(id: number | string): Promise<Standing[]> {
