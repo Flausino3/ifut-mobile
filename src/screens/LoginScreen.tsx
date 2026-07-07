@@ -9,18 +9,26 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../contexts/AuthContext';
 import { ApiError } from '../services/api';
 import { SLOW_REQUEST_HINT_MS } from '../config';
 import { colors, radius, spacing } from '../theme';
+import type { AuthStackParamList } from '../navigation/types';
 
-export default function LoginScreen() {
+// Credenciais de teste (NÃO usar como valor inicial dos campos):
+//   carlos@ifut.com / senha123
+type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
+
+export default function LoginScreen({ navigation, route }: Props) {
   const { login } = useAuth();
-  const [email, setEmail] = useState('carlos@ifut.com');
-  const [password, setPassword] = useState('senha123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
+  // Mensagem de sucesso vinda do cadastro (caso a API não retorne token).
+  const successMessage = route.params?.successMessage ?? null;
   const slowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -74,6 +82,12 @@ export default function LoginScreen() {
         <Text style={styles.subtitle}>Gestão de campeonatos amadores</Text>
 
         <View style={styles.form}>
+          {successMessage && (
+            <View style={styles.successBox}>
+              <Text style={styles.successText}>{successMessage}</Text>
+            </View>
+          )}
+
           <Text style={styles.label}>E-mail</Text>
           <TextInput
             style={styles.input}
@@ -124,6 +138,17 @@ export default function LoginScreen() {
               Conectando ao servidor… a primeira conexão pode levar até 1 minuto.
             </Text>
           )}
+
+          <TouchableOpacity
+            style={styles.linkRow}
+            onPress={() => navigation.navigate('Register')}
+            disabled={loading}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.linkText}>
+              Não tem conta? <Text style={styles.linkStrong}>Cadastre-se</Text>
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -161,6 +186,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   errorText: { color: colors.danger, fontSize: 14 },
+  successBox: {
+    backgroundColor: 'rgba(34,197,94,0.12)',
+    borderColor: colors.primary,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  successText: { color: colors.primary, fontSize: 14 },
   button: {
     backgroundColor: colors.primary,
     borderRadius: radius.md,
@@ -176,4 +210,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.md,
   },
+  linkRow: { marginTop: spacing.xl, alignItems: 'center' },
+  linkText: { color: colors.textMuted, fontSize: 14 },
+  linkStrong: { color: colors.primary, fontWeight: '700' },
 });

@@ -107,6 +107,28 @@ export const api = {
     return auth;
   },
 
+  async register(
+    nome: string,
+    email: string,
+    password: string,
+    tipo: 'organizador' | 'tecnico',
+  ): Promise<AuthData> {
+    // A API aceita tanto pt (nome/senha/tipo) quanto en (name/password/role);
+    // enviamos ambos por robustez (mesma estratégia do login). O registro
+    // retorna { success, data: { user, token } } — mesmo formato do login.
+    const data = await request<any>('/auth/register', {
+      method: 'POST',
+      auth: false,
+      body: { nome, name: nome, email, senha: password, password, tipo, role: tipo },
+    });
+    // Fallback tolerante: o objeto de auth pode vir em `data` ou `data.data`.
+    const auth: AuthData = data?.token ? data : data?.data;
+    if (!auth?.token || !auth?.user) {
+      throw new ApiError('Resposta de cadastro inesperada do servidor.', 0);
+    }
+    return auth;
+  },
+
   me(): Promise<User> {
     return request<User>('/auth/me');
   },
