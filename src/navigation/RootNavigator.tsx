@@ -4,13 +4,14 @@ import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../contexts/AuthContext';
 import { colors } from '../theme';
-import type { AppStackParamList } from './types';
+import type { AppStackParamList, AuthStackParamList } from './types';
 import LoginScreen from '../screens/LoginScreen';
+import RegisterScreen from '../screens/RegisterScreen';
 import ChampionshipsScreen from '../screens/ChampionshipsScreen';
 import ChampionshipDetailScreen from '../screens/ChampionshipDetailScreen';
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
-const AuthStack = createNativeStackNavigator();
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 
 const navTheme = {
   ...DefaultTheme,
@@ -67,6 +68,7 @@ export default function RootNavigator() {
       ) : (
         <AuthStack.Navigator screenOptions={{ ...screenOptions, headerShown: false }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />
+          <AuthStack.Screen name="Register" component={RegisterScreen} />
         </AuthStack.Navigator>
       )}
     </NavigationContainer>

@@ -22,6 +22,12 @@ interface AuthContextValue {
   initializing: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (
+    nome: string,
+    email: string,
+    password: string,
+    tipo: 'organizador' | 'tecnico',
+  ) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -69,15 +75,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserState(auth.user);
   }, []);
 
+  const register = useCallback(
+    async (
+      nome: string,
+      email: string,
+      password: string,
+      tipo: 'organizador' | 'tecnico',
+    ) => {
+      const auth = await api.register(nome, email, password, tipo);
+      // A API já retorna token no registro → persistimos e entramos direto,
+      // igual ao login (mesmas chaves ifut_token / ifut_user).
+      await Promise.all([setToken(auth.token), setUser(auth.user)]);
+      setUserState(auth.user);
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       initializing,
       isAuthenticated: !!user,
       login,
+      register,
       logout,
     }),
-    [user, initializing, login, logout],
+    [user, initializing, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
