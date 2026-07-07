@@ -1,4 +1,24 @@
-import type { ChampionshipType } from '../types';
+import type { Championship, ChampionshipType, User } from '../types';
+
+/** Opções de tipo para o formulário (valor enviado à API + rótulo pt-BR). */
+export const CHAMPIONSHIP_TYPE_OPTIONS: { value: string; label: string }[] = [
+  { value: 'pontos_corridos', label: 'Pontos Corridos' },
+  { value: 'mata_mata', label: 'Mata-mata' },
+  { value: 'misto', label: 'Misto' },
+];
+
+/**
+ * Verifica se o usuário logado é o dono (organizador) do campeonato.
+ * `organizer.id` vem como string na API; comparamos como string por segurança.
+ */
+export function isChampionshipOwner(
+  championship: Pick<Championship, 'organizer'> | null | undefined,
+  user: Pick<User, 'id'> | null | undefined,
+): boolean {
+  const ownerId = championship?.organizer?.id;
+  if (ownerId == null || user?.id == null) return false;
+  return String(ownerId) === String(user.id);
+}
 
 /**
  * Mapeia o tipo de campeonato para rótulo em pt-BR.

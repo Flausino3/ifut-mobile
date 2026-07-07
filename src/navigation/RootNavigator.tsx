@@ -4,13 +4,11 @@ import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../contexts/AuthContext';
 import { colors } from '../theme';
-import type { AppStackParamList, AuthStackParamList } from './types';
+import type { AuthStackParamList } from './types';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
-import ChampionshipsScreen from '../screens/ChampionshipsScreen';
-import ChampionshipDetailScreen from '../screens/ChampionshipDetailScreen';
+import AppTabs from './AppTabs';
 
-const Stack = createNativeStackNavigator<AppStackParamList>();
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 
 const navTheme = {
@@ -46,25 +44,16 @@ function SessionSplash() {
 }
 
 export default function RootNavigator() {
-  const { isAuthenticated, initializing } = useAuth();
+  const { isAuthenticated, isGuest, initializing } = useAuth();
 
   if (initializing) return <SessionSplash />;
 
   return (
     <NavigationContainer theme={navTheme}>
-      {isAuthenticated ? (
-        <Stack.Navigator screenOptions={screenOptions}>
-          <Stack.Screen
-            name="Championships"
-            component={ChampionshipsScreen}
-            options={{ title: 'Campeonatos' }}
-          />
-          <Stack.Screen
-            name="ChampionshipDetail"
-            component={ChampionshipDetailScreen}
-            options={({ route }) => ({ title: route.params?.name || 'Detalhe' })}
-          />
-        </Stack.Navigator>
+      {isAuthenticated || isGuest ? (
+        // Autenticado OU visitante → abas principais (a UI de escrita é
+        // condicionada a canWrite dentro das telas).
+        <AppTabs />
       ) : (
         <AuthStack.Navigator screenOptions={{ ...screenOptions, headerShown: false }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />

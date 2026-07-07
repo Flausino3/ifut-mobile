@@ -20,7 +20,12 @@ interface AuthContextValue {
   user: User | null;
   /** true enquanto verificamos a sessão salva na abertura do app. */
   initializing: boolean;
+  /** true quando há usuário autenticado (login/cadastro) com token. */
   isAuthenticated: boolean;
+  /** true no modo visitante: acesso somente leitura, sem token. */
+  isGuest: boolean;
+  /** true quando o usuário pode escrever (autenticado e não visitante). */
+  canWrite: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (
     nome: string,
@@ -28,6 +33,8 @@ interface AuthContextValue {
     password: string,
     tipo: 'organizador' | 'tecnico',
   ) => Promise<void>;
+  /** Entra como visitante (somente leitura, sem autenticar). */
+  enterGuest: () => void;
   logout: () => Promise<void>;
 }
 
@@ -35,11 +42,13 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [initializing, setInitializing] = useState(true);
 
   const logout = useCallback(async () => {
     await clearAuth();
     setUserState(null);
+    setIsGuest(false);
   }, []);
 
   // Verificação inicial de sessão: se houver token+user salvos, entra direto.
@@ -72,7 +81,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const auth = await api.login(email, password);
     // Persiste token e user via JSON.stringify (chaves ifut_token / ifut_user).
     await Promise.all([setToken(auth.token), setUser(auth.user)]);
+    setIsGuest(false);
     setUserState(auth.user);
+  }, []);
+
+  const enterGuest = useCallback(() => {
+    // Visitante não tem token: os GETs de leitura da API são públicos.
+    setIsGuest(true);
   }, []);
 
   const register = useCallback(
@@ -96,11 +111,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       initializing,
       isAuthenticated: !!user,
+      isGuest,
+      canWrite: !!user, // visitante (sem user) nunca escreve
       login,
       register,
+      enterGuest,
       logout,
     }),
-    [user, initializing, login, register, logout],
+    [user, isGuest, initializing, login, register, enterGuest, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

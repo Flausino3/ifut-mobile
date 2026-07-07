@@ -21,7 +21,7 @@ import type { AuthStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation, route }: Props) {
-  const { login } = useAuth();
+  const { login, enterGuest } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -149,6 +149,24 @@ export default function LoginScreen({ navigation, route }: Props) {
               Não tem conta? <Text style={styles.linkStrong}>Cadastre-se</Text>
             </Text>
           </TouchableOpacity>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>ou</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.guestButton}
+            onPress={enterGuest}
+            disabled={loading}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.guestButtonText}>Entrar como visitante</Text>
+          </TouchableOpacity>
+          <Text style={styles.guestHint}>
+            Modo somente leitura: veja campeonatos e detalhes sem criar conta.
+          </Text>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -213,4 +231,27 @@ const styles = StyleSheet.create({
   linkRow: { marginTop: spacing.xl, alignItems: 'center' },
   linkText: { color: colors.textMuted, fontSize: 14 },
   linkStrong: { color: colors.primary, fontWeight: '700' },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { color: colors.textMuted, fontSize: 13 },
+  guestButton: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+    marginTop: spacing.lg,
+  },
+  guestButtonText: { color: colors.text, fontWeight: '600', fontSize: 15 },
+  guestHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
 });

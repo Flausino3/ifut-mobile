@@ -65,6 +65,57 @@ export interface Standing {
   saldoGols: number;
 }
 
+/** Payload de criação/edição de campeonato (campos em INGLÊS). */
+export interface ChampionshipInput {
+  name: string;
+  type: string; // pontos_corridos | mata_mata | misto (a API normaliza p/ ROUND_ROBIN)
+  startDate: string; // ISO date (yyyy-mm-dd)
+  endDate?: string;
+  description?: string;
+}
+
+// ---- Team / Time (vem em PORTUGUÊS) ------------------------------------
+
+export interface Team {
+  id: number;
+  nome: string;
+  cidade: string;
+  escudo?: string | null;
+  fundadoEm?: string | null;
+  responsavelId?: number;
+  responsavel?: { id: number; nome: string; email?: string } | null;
+  jogadores?: Player[];
+}
+
+// ---- Player / Jogador (vem em PORTUGUÊS) --------------------------------
+
+export interface Player {
+  id: number;
+  nome: string;
+  apelido?: string | null;
+  dataNascimento: string;
+  posicao: string;
+  numeroCamisa: number;
+  documento: string; // CPF — EXATAMENTE 11 dígitos
+  timeId: number;
+  ativo?: boolean;
+}
+
+// ---- Registration / Inscrição (vem em PORTUGUÊS) -----------------------
+
+export type RegistrationStatus = 'pendente' | 'aprovada' | 'rejeitada' | string;
+
+export interface Registration {
+  id: number;
+  campeonatoId: number;
+  timeId: number;
+  status: RegistrationStatus;
+  motivoRejeicao?: string | null;
+  time?: { id: number; nome: string; cidade?: string } | null;
+  campeonato?: { id: number; nome: string } | null;
+  criadoEm?: string;
+}
+
 // ---- Match / Partida (vem em PORTUGUÊS, com objetos aninhados) ----------
 
 export interface Match {
